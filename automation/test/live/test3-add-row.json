@@ -1,0 +1,4 @@
+{ "customer": "ramraju", "items": [
+  { "name": "Sample Item", "quantity": 2, "rate": 100 },
+  { "name": "Sample Item", "quantity": 3, "rate": 100 },
+  { "name": "Sample Item", "quantity": 1, "rate": 150 } ] }

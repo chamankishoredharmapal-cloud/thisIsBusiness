@@ -1,0 +1,1174 @@
+# Vyapar Voice Dashboard — Master Implementation Roadmap
+
+## 0. PROJECT GOAL
+
+Extend the existing `vyaparDOC` system into a voice-operated Vyapar dashboard.
+
+The user should be able to:
+
+1. Hold a configured key.
+2. Speak naturally through Wispr Flow.
+3. The system receives the transcript.
+4. Semantic interpretation converts the transcript into a strict structured command.
+5. Safety/authentication/confirmation rules are applied.
+6. The deterministic Vyapar executor performs the operation through the Vyapar UI.
+7. The system verifies the result from the UI.
+8. The dashboard reports the result.
+
+The semantic AI must NEVER directly control Vyapar.
+
+Architecture:
+
+```text
+Hold configured key
+        ↓
+Wispr Flow
+        ↓
+Transcript text
+        ↓
+Semantic Interpreter
+        ↓
+Strict Command JSON
+        ↓
+Command Validator
+        ↓
+Security / Confirmation / Authentication
+        ↓
+Deterministic Vyapar Executor
+        ↓
+Vyapar UI
+        ↓
+UI Verification
+        ↓
+Dashboard / Result
+```
+
+Do not bypass the deterministic executor.
+
+Do not modify the `.vyp` database directly.
+
+Do not introduce another microphone listener, Whisper, Silero VAD, or second voice-recognition system.
+
+Wispr Flow remains the only speech-recognition layer.
+
+---
+
+# 1. PRESERVE THE EXISTING WORKING SYSTEM
+
+Before implementing new features:
+
+- Inspect the existing project.
+- Understand the current command protocol.
+- Understand the current semantic interpreter.
+- Understand Business Index.
+- Understand the existing Vyapar UI automation engine.
+- Understand authentication/configuration.
+- Understand recovery and verification.
+- Understand current test suite.
+
+Do NOT rewrite working components unnecessarily.
+
+Do NOT replace the existing deterministic sale engine.
+
+Do NOT introduce duplicate implementations.
+
+Existing functionality must remain working.
+
+---
+
+# 2. FREEZE THE COMMAND ARCHITECTURE
+
+Create/extend one central command protocol.
+
+Every voice command must eventually become a structured command.
+
+Example:
+
+```json
+{
+  "operation": "CHANGE_FIRM",
+  "firm": "Rani Lu"
+}
+```
+
+Example:
+
+```json
+{
+  "operation": "CREATE_ITEM",
+  "name": "DOD Sarees",
+  "unit": "PIECES",
+  "hsn": "5407",
+  "tax_rate": 5
+}
+```
+
+Example:
+
+```json
+{
+  "operation": "UPDATE_PAYMENT",
+  "bill_number": 25,
+  "status": "PARTIAL",
+  "amount_paid": 10000
+}
+```
+
+Example:
+
+```json
+{
+  "operation": "DELETE_BILL",
+  "bill_number": 25
+}
+```
+
+The exact schema should be finalized from the existing implementation rather than creating conflicting schemas.
+
+---
+
+# 3. COMMAND CATEGORIES
+
+Implement a central registry/enumeration of supported operations.
+
+At minimum:
+
+## Sales
+
+- NEW_SALE
+- ADD_SALE_ITEM
+- MULTI_ITEM_SALE
+- REVIEW_SALE
+- CANCEL_SALE
+
+## Firm
+
+- CHANGE_FIRM
+- SHOW_CURRENT_FIRM
+
+## Item Master
+
+- CREATE_ITEM
+- SEARCH_ITEM
+- SHOW_ITEM
+- REFRESH_BUSINESS_INDEX
+
+## Customer Master
+
+Preserve existing customer functionality and expose it through the same command protocol.
+
+At minimum:
+
+- CREATE_CUSTOMER
+- SEARCH_CUSTOMER
+- SHOW_CUSTOMER
+
+## Bills
+
+- OPEN_BILL
+- SEARCH_BILL
+- REVIEW_BILL
+- DELETE_BILL
+
+## Payments
+
+- GET_PAYMENT_STATUS
+- UPDATE_PAYMENT
+- MARK_PAID
+- MARK_PARTIAL
+- MARK_UNPAID
+- GET_PAID_AMOUNT
+- GET_BALANCE_AMOUNT
+
+## Dashboard queries
+
+- TODAY_SALES
+- OUTSTANDING
+- CUSTOMER_BALANCE
+- BILL_STATUS
+- CURRENT_FIRM
+- CURRENT_TRANSACTION
+
+Only implement operations that can actually be executed and verified reliably.
+
+Do not create fake dashboard results from local state.
+
+---
+
+# 4. SEMANTIC INTERPRETER
+
+Extend the existing semantic interpreter instead of replacing it.
+
+It must understand natural language.
+
+Examples:
+
+```text
+"Change the firm to Rani Lu."
+
+"Switch to Rajulu."
+
+"Create a new item DOD Sarees."
+
+"Create DOD Sarees, pieces, HSN 5407, 5 percent IGST."
+
+"Mark bill 25 as paid."
+
+"Bill 25 is partially paid, I received 10000."
+
+"How much has Ram Raju paid?"
+
+"How much is pending on bill 25?"
+
+"Open bill 42."
+
+"Delete bill 42."
+```
+
+The interpreter must:
+
+- preserve exact business names where possible
+- use Business Index for grounding
+- resolve aliases
+- distinguish customers from items
+- distinguish firms from customers/items
+- never invent missing information
+- never silently change uncertain names
+- detect ambiguous numbers
+- detect missing required fields
+- return clarification instead of guessing
+- return structured JSON only
+- never execute Vyapar actions
+
+---
+
+# 5. BUSINESS INDEX
+
+Continue using the Business Index as the vocabulary/grounding layer.
+
+It should contain:
+
+- firms
+- customers
+- items
+- aliases
+- relevant item metadata
+- relevant customer metadata
+- relevant firm metadata
+
+The index is a cache, not the source of truth.
+
+Vyapar remains the source of truth.
+
+After master-data changes, refresh the Business Index.
+
+Do not put real company data into the shipped release.
+
+---
+
+# 6. CHANGE FIRM
+
+Implement:
+
+```text
+"Change the firm to Rani Lu."
+"Switch firm to Rajulu."
+"Use Rani Lu."
+```
+
+Executor:
+
+1. Determine requested firm.
+2. Resolve against Business Index.
+3. Navigate to the correct Vyapar firm UI.
+4. Select the firm.
+5. Verify the current firm shown by Vyapar.
+6. Update internal runtime context.
+7. Return success.
+
+Never modify the `.vyp` file.
+
+If the firm is ambiguous:
+
+```text
+"I found multiple possible firms. Which one do you mean?"
+```
+
+Do not guess.
+
+---
+
+# 7. CREATE ITEM — DEDICATED OPERATION
+
+Create a dedicated item-master workflow.
+
+This must be separate from sale creation.
+
+Supported examples:
+
+```text
+"Create a new item DOD Sarees."
+
+"Create item Woollen Cap."
+
+"Create DOD Sarees, pieces, HSN 5407, 5 percent IGST."
+```
+
+Default values:
+
+- Unit = Pieces
+- HSN = 5407
+- Tax = IGST 5%
+
+Only use defaults where the existing business rules permit them.
+
+Workflow:
+
+1. Parse CREATE_ITEM.
+2. Check whether item already exists.
+3. If it exists, do not silently duplicate it.
+4. Ask for confirmation if required.
+5. Open Vyapar item master.
+6. Fill fields.
+7. Save through Vyapar UI.
+8. Verify item exists.
+9. Refresh Business Index.
+10. Return result.
+
+New-item creation must never accidentally happen because a malformed sales command was interpreted incorrectly.
+
+---
+
+# 8. PAYMENT MANAGEMENT
+
+Implement payment status operations.
+
+Commands must support:
+
+```text
+"Mark bill 25 as paid."
+
+"Mark bill 25 partially paid."
+
+"Bill 25 is partially paid, 10000 received."
+
+"How much has been paid on bill 25?"
+
+"How much is pending on bill 25?"
+
+"Mark bill 25 unpaid."
+```
+
+Structured operation example:
+
+```json
+{
+  "operation": "UPDATE_PAYMENT",
+  "bill_number": 25,
+  "status": "PARTIAL",
+  "amount_paid": 10000
+}
+```
+
+Important:
+
+The system must change the payment state through the Vyapar UI.
+
+Do NOT maintain a fake payment status in the dashboard.
+
+After performing the action:
+
+1. Read the resulting Vyapar UI state.
+2. Verify paid amount/status.
+3. Verify outstanding amount.
+4. Update dashboard.
+5. Return verified result.
+
+If the requested amount/status is inconsistent, stop and clarify.
+
+---
+
+# 9. PAYMENT QUERIES
+
+Support queries such as:
+
+```text
+"How much has Ram Raju paid?"
+
+"How much does Ram Raju owe?"
+
+"What is pending on bill 25?"
+
+"Show unpaid bills."
+
+"Show partially paid bills."
+
+"How much is outstanding?"
+```
+
+The executor must retrieve information from Vyapar or its verified UI state.
+
+Do not calculate from stale local cache when authoritative Vyapar data is available.
+
+---
+
+# 10. BILL SEARCH / OPEN
+
+Implement:
+
+```text
+"Open bill 25."
+
+"Show bill 25."
+
+"Find Ram Raju's latest bill."
+
+"Open the unpaid bill for Ram Raju."
+```
+
+Workflow:
+
+1. Resolve bill/customer/firm.
+2. Search using Vyapar UI.
+3. Open requested bill.
+4. Verify bill identity.
+5. Report the result.
+
+---
+
+# 11. DELETE BILL — HIGHEST SECURITY
+
+Bill deletion must be treated as a destructive operation.
+
+Example:
+
+```text
+"Delete bill 25."
+```
+
+Never immediately execute deletion.
+
+Required flow:
+
+```text
+Voice command
+      ↓
+Identify bill
+      ↓
+Display bill details
+      ↓
+Require authentication
+      ↓
+Require explicit confirmation
+      ↓
+Execute through Vyapar UI
+      ↓
+Verify deletion
+      ↓
+Audit result
+```
+
+Authentication must be password-protected.
+
+Do NOT store the plaintext password in source code.
+
+Do NOT expose the password in logs.
+
+Do NOT accept a voice-spoken password as the normal authentication mechanism.
+
+Prefer dashboard password entry.
+
+Example:
+
+```text
+Delete bill #25
+Customer: Ram Raju
+Amount: ₹52,000
+
+Authentication required.
+Enter password:
+```
+
+After successful authentication:
+
+```text
+Confirm deletion of bill #25?
+```
+
+Only explicit confirmation executes the deletion.
+
+If authentication fails:
+
+- do not execute
+- record failed authentication event without recording password
+- return failure
+
+If confirmation is not received:
+
+- cancel operation
+- do not modify Vyapar
+
+After deletion:
+
+- verify the bill no longer exists in Vyapar
+- verify the dashboard state
+- record the successful destructive operation
+
+NEVER delete the bill by editing SQLite directly.
+
+---
+
+# 12. SECURITY MODEL
+
+Implement operation security levels.
+
+## SAFE
+
+Can execute without password:
+
+- search
+- open
+- review
+- show totals
+- change firm
+- refresh index
+- read information
+
+## CONFIRMATION REQUIRED
+
+Require explicit confirmation:
+
+- create/save sale
+- payment changes
+- customer changes
+- item changes where appropriate
+
+## AUTHENTICATION + CONFIRMATION REQUIRED
+
+Required for destructive/sensitive operations:
+
+- delete bill
+- destructive master-data changes
+- other future destructive operations
+
+Security must be enforced by the command executor, not by the semantic AI.
+
+A malicious or malformed semantic command must not bypass security.
+
+---
+
+# 13. HOLD-KEY VOICE MODE
+
+Implement a dashboard voice-control mode.
+
+Desired interaction:
+
+```text
+HOLD KEY
+   ↓
+Speak
+   ↓
+Release key
+   ↓
+Wispr transcript
+   ↓
+Command interpretation
+   ↓
+Execution
+```
+
+Use one configured key.
+
+Do not create another microphone listener.
+
+Do not use Whisper.
+
+Do not use Silero VAD.
+
+Do not implement a second speech-recognition pipeline.
+
+Wispr Flow remains responsible for speech-to-text.
+
+The system receives text and processes it.
+
+---
+
+# 14. DASHBOARD COMMAND EXECUTION
+
+The dashboard should become the control surface.
+
+The user should be able to issue commands such as:
+
+```text
+"Add a new sale for Ram Raju, 500 DOD Sarees at 200 each."
+
+"Change the firm to Rani Lu."
+
+"Create a new item Woollen Cap."
+
+"Open bill 25."
+
+"Mark bill 25 partially paid, 10000 received."
+
+"How much is pending on bill 25?"
+
+"Delete bill 25."
+```
+
+The dashboard should display:
+
+- current firm
+- current operation
+- transcript
+- interpreted command
+- execution status
+- verification status
+- errors/clarifications
+- authentication prompts
+- confirmation prompts
+- relevant bill/customer/item details
+
+Do not expose unnecessary internal implementation details to normal users.
+
+---
+
+# 15. COMMAND EXECUTION STATE MACHINE
+
+Implement explicit states.
+
+Example:
+
+```text
+IDLE
+ ↓
+LISTENING
+ ↓
+TRANSCRIPT_RECEIVED
+ ↓
+INTERPRETING
+ ↓
+COMMAND_READY
+ ↓
+VALIDATING
+ ↓
+AUTH_REQUIRED
+ ↓
+CONFIRMATION_REQUIRED
+ ↓
+EXECUTING
+ ↓
+VERIFYING
+ ↓
+SUCCESS
+```
+
+Failure states:
+
+```text
+AMBIGUOUS
+INVALID_COMMAND
+AUTH_FAILED
+CONFIRMATION_CANCELLED
+EXECUTION_FAILED
+VERIFICATION_FAILED
+```
+
+Never report SUCCESS merely because an automation function returned without throwing an exception.
+
+Success requires UI verification.
+
+---
+
+# 16. SAFETY AGAINST BAD VOICE TRANSCRIPTS
+
+Wispr transcripts can contain errors.
+
+Therefore:
+
+- never guess critical numbers
+- never guess customer/item names when confidence is low
+- never guess bill numbers
+- never interpret unrelated numbers as quantities
+- never create an item from an uncertain sales transcript
+- never delete a bill from an ambiguous transcript
+- never change payment amount from an ambiguous transcript
+- never change firm when multiple firms match
+
+Examples of commands that must trigger clarification:
+
+```text
+"Delete bill maybe 25."
+
+"Mark it paid."
+
+"Change the firm to Rani..."
+
+"Give him ten."
+```
+
+Do not execute.
+
+---
+
+# 17. EXISTING SALES FUNCTIONALITY
+
+Preserve and expose existing sale capabilities:
+
+- new sale
+- customer
+- item
+- quantity
+- rate
+- multiple items
+- firm
+- review
+- totals
+- cancel
+- save
+- recovery
+
+Do not regress existing functionality.
+
+Example:
+
+```text
+"Create a sale for Ram Raju: 500 DOD Sarees at ₹200 each."
+```
+
+Must still work.
+
+Multiple items must still work.
+
+---
+
+# 18. DASHBOARD RESULT VERIFICATION
+
+Every write operation should return:
+
+```text
+Requested
+Interpreted
+Executed
+Verified
+```
+
+Example:
+
+```text
+Command:
+Mark bill 25 partially paid ₹10,000
+
+Interpreted:
+Bill #25
+Paid: ₹10,000
+Status: Partial
+
+Execution:
+Completed through Vyapar UI
+
+Verification:
+Vyapar shows ₹10,000 paid
+Outstanding: ₹42,000
+
+Result:
+SUCCESS
+```
+
+If verification fails:
+
+```text
+VERIFICATION_FAILED
+```
+
+Do not claim success.
+
+---
+
+# 19. AUDIT LOG
+
+Add an audit trail for important operations.
+
+Record:
+
+- timestamp
+- operation
+- user/session
+- interpreted command
+- relevant bill/item/customer/firm identifier
+- execution result
+- verification result
+- authentication required/success/failure
+- confirmation result
+
+Never record passwords.
+
+Never record sensitive credentials.
+
+---
+
+# 20. ERROR HANDLING
+
+Errors must be human-readable.
+
+Examples:
+
+```text
+"Bill 25 was not found."
+
+"Rani Lu was not found."
+
+"Two items match that name."
+
+"Payment amount is missing."
+
+"I cannot safely determine which bill you mean."
+
+"Deletion was cancelled."
+
+"Authentication failed."
+
+"Vyapar did not confirm the requested change."
+```
+
+Do not expose stack traces to normal dashboard users.
+
+Keep technical details in developer logs.
+
+---
+
+# 21. TESTING
+
+Add tests for every new command.
+
+## Firm
+
+- change firm
+- invalid firm
+- ambiguous firm
+- verify current firm
+
+## Item
+
+- create item
+- duplicate item
+- default values
+- custom values
+- malformed item command
+- verify item
+
+## Payment
+
+- mark paid
+- mark partial
+- update paid amount
+- unpaid
+- read paid amount
+- read outstanding
+- invalid bill
+- ambiguous bill
+- verification failure
+
+## Delete
+
+- authentication required
+- wrong password
+- missing password
+- cancelled confirmation
+- successful deletion
+- verification
+- audit logging
+
+## Dashboard
+
+- hold key
+- transcript received
+- command parsed
+- command executed
+- result displayed
+- failure displayed
+
+## Regression
+
+All existing tests must continue passing.
+
+---
+
+# 22. REAL-PC ACCEPTANCE TEST
+
+Do not declare the project complete from unit tests alone.
+
+Run the actual workflow on the development/test Vyapar company.
+
+Verify:
+
+### Firm
+
+```text
+"Change the firm to Rani Lu."
+```
+
+Confirm Vyapar actually changes firm.
+
+### Item
+
+```text
+"Create item <test item>."
+```
+
+Confirm item exists in Vyapar.
+
+### Sale
+
+```text
+"Add a new sale..."
+```
+
+Confirm bill creation/review.
+
+### Payment
+
+```text
+"Mark bill <test bill> partially paid..."
+```
+
+Confirm Vyapar's actual payment state.
+
+### Delete
+
+Use a disposable test bill only.
+
+Confirm authentication.
+
+Confirm confirmation.
+
+Delete through UI.
+
+Confirm bill is gone.
+
+Do not use the real saved production/test bill #2 for destructive testing.
+
+---
+
+# 23. SECOND-PC COMPATIBILITY
+
+The application must work on another Windows PC.
+
+Setup must not depend on:
+
+- original Windows username
+- original absolute paths
+- original Python installation
+- original `.venv`
+- original Vyapar company path
+- original machine-specific settings
+
+Setup must detect the local PC and create/update local configuration.
+
+The application must never require copying the original `.vyp` file.
+
+---
+
+# 24. WISPR FLOW
+
+Wispr Flow remains external speech recognition.
+
+Setup should verify:
+
+- Wispr installed
+- Wispr can type into the command input
+- configured shortcut/key is available
+- command window/dashboard is ready to receive transcript
+
+Do not bundle or replace Wispr with another speech engine.
+
+Do not create a competing microphone process.
+
+---
+
+# 25. CONFIGURATION
+
+Move machine-specific settings into local configuration.
+
+Machine-specific values include:
+
+- Vyapar company path
+- selected firm context
+- voice shortcut
+- local security settings
+- dashboard settings
+
+Never hardcode the original PC's paths.
+
+Never ship the original company's Business Index.
+
+---
+
+# 26. DOCUMENTATION
+
+Update:
+
+`COMMANDS.md`
+
+Include:
+
+- supported commands
+- natural-language examples
+- required fields
+- optional fields
+- confirmation behavior
+- authentication behavior
+- unsupported commands
+- ambiguous-command behavior
+- payment commands
+- firm commands
+- item commands
+- bill commands
+- dashboard commands
+
+Update:
+
+`PRODUCTION_SETUP.md`
+
+Include:
+
+- installation
+- Vyapar detection
+- company selection
+- Wispr setup
+- dashboard setup
+- password setup
+- verification
+
+Update:
+
+`README`
+
+Clearly describe:
+
+```text
+Wispr Flow
+    ↓
+Voice transcript
+    ↓
+Command interpreter
+    ↓
+Safety
+    ↓
+Vyapar UI automation
+```
+
+---
+
+# 27. DO NOT IMPLEMENT
+
+Do NOT:
+
+- modify `.vyp` directly
+- create a second speech recognition system
+- add Whisper
+- add Silero VAD
+- use fake payment state
+- bypass authentication
+- store plaintext passwords
+- execute destructive commands from ambiguous transcripts
+- create items automatically from malformed sale commands
+- claim success without verification
+- rewrite the existing working engine unnecessarily
+- add unrelated features
+- optimize architecture at the expense of completing the core workflow
+
+---
+
+# 28. IMPLEMENTATION ORDER
+
+Follow this order strictly:
+
+1. Inspect existing architecture.
+2. Freeze/extend command protocol.
+3. Add command registry.
+4. Add CHANGE_FIRM.
+5. Add dedicated CREATE_ITEM.
+6. Add payment read operations.
+7. Add payment update operations.
+8. Add bill search/open.
+9. Add authenticated bill deletion.
+10. Add confirmation/security layer.
+11. Add hold-key voice dashboard integration.
+12. Connect all commands through the existing semantic interpreter.
+13. Connect all commands to deterministic Vyapar executors.
+14. Add UI verification.
+15. Add audit logging.
+16. Add dashboard result states.
+17. Add regression tests.
+18. Run real Vyapar acceptance tests.
+19. Fix failures.
+20. Verify second-PC setup compatibility.
+21. Update documentation.
+22. Build final release.
+23. Perform final release audit.
+
+---
+
+# 29. DEFINITION OF DONE
+
+The project is complete only when the user can operate the important Vyapar workflows by holding the configured key and speaking naturally.
+
+At minimum these must work:
+
+```text
+"Change the firm to Rani Lu."
+
+"Create a new item DOD Sarees."
+
+"Add a new sale for Ram Raju, 500 DOD Sarees at 200 each."
+
+"Open bill 25."
+
+"Mark bill 25 as paid."
+
+"Mark bill 25 partially paid, 10000 received."
+
+"How much has been paid on bill 25?"
+
+"How much is pending on bill 25?"
+
+"Delete bill 25."
+```
+
+For deletion:
+
+```text
+Voice command
+    ↓
+Bill identification
+    ↓
+Password authentication
+    ↓
+Explicit confirmation
+    ↓
+Vyapar UI deletion
+    ↓
+Verification
+    ↓
+Audit log
+```
+
+For every operation:
+
+```text
+Voice
+ ↓
+Intent
+ ↓
+Structured command
+ ↓
+Safety
+ ↓
+Vyapar UI
+ ↓
+Verification
+ ↓
+Dashboard result
+```
+
+The system must be deterministic where it matters, conservative when uncertain, and fully auditable for sensitive operations.

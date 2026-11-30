@@ -1,0 +1,10 @@
+{
+  "_comment": "Template for voice\\config.json. Setup.cmd copies it and fills company_file for THIS computer. Edit config.json, not this file.",
+  "company_file": "",
+  "wispr_settle_ms": 400,
+  "speak_replies": false,
+  "auto_create_items": true,
+  "item_defaults": {"unit": "PIECES (Pcs)", "hsn": "5407", "tax": "IGST@5%"},
+  "default_sale_tax": "IGST@5%",
+  "ignore_name_prefixes": []
+}

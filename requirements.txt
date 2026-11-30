@@ -1,0 +1,9 @@
+# Vyapar Commands - Python requirements (tested 2026-11-27)
+#
+# Python 3.10 or newer (tested: 3.13.15, python.org Windows installer, with "tcl/tk and IDLE").
+# Only the Python standard library is used, plus ONE third-party library that ships inside the project:
+#   comtypes==1.5.0   (Windows UI Automation access)  ->  automation\vendor\comtypes   (pure Python, MIT licence)
+# Nothing is downloaded from PyPI. Setup.cmd creates voice\.venv and installs no packages.
+#
+# Not used any more (removed 2026-11-27 with the local speech recognizer): faster-whisper, ctranslate2,
+# onnxruntime, sounddevice, numpy, av, tokenizers, huggingface_hub.

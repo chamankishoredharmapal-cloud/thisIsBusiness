@@ -1,0 +1,7 @@
+{
+  "customer": "Rajesh",
+  "items": [
+    { "name": "DOD",       "quantity": 20, "rate": 1500 },
+    { "name": "2D sarees", "quantity": 10, "rate": 900 }
+  ]
+}
