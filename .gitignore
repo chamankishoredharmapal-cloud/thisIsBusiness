@@ -59,6 +59,43 @@
 # ---- developer tools
 !/dev_tools/
 
+# ---- research / history (source and written reports only; generated captures, output and recordings stay local)
+!/scripts/
+/scripts/**/output/
+/scripts/**/tests/results/
+input-tokens.txt
+!/reports/
+!/findings/
+!/logs/
+/logs/*
+!/logs/README.txt
+!/screenshots/
+/screenshots/*
+!/screenshots/README.txt
+!/ui-tree/
+/ui-tree/*
+!/ui-tree/README.txt
+!/experiments/
+/experiments/**/evidence/
+!/full-audit/
+/full-audit/*
+!/full-audit/reports/
+!/full-audit/evidence/
+/full-audit/evidence/*
+!/full-audit/evidence/tools/
+# abandoned local-LLM proof of concept (see poc/RESULTS.md): source only, no runtime, models or downloads
+!/poc/
+/poc/*
+!/poc/src/
+!/poc/shims/
+!/poc/*.md
+!/poc/*.cmd
+!/poc/Modelfile
+# the REMOVED local speech recognizer (2026-11-27), kept as archived source only; not used, not shipped
+!/voice/_removed_whisper/
+/voice/_removed_whisper/models/
+/voice/_removed_whisper/test/audio/
+
 # ---- never, anywhere
 __pycache__/
 *.py[cod]
