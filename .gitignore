@@ -24,6 +24,9 @@
 /automation/config/*
 !/automation/config/guard.template.json
 /automation/vendor/comtypes/gen/
+# not used at run time (also dropped by dev_tools/make_transfer.py): comtypes' own test suite and its .exe tool
+/automation/vendor/comtypes/test/
+/automation/vendor/bin/
 
 # ---- voice / command window
 !/voice/
