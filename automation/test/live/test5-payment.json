@@ -1,0 +1,2 @@
+{ "company": "rajulu", "customer": "ramraju", "items": [ { "name": "Sample Item", "quantity": 3, "rate": 100 } ],
+  "payment": { "received": 120, "type": "Cash" } }

@@ -1,0 +1,29 @@
+{
+  "_comment": "Template for voice\\config.json. Setup.cmd copies it and fills company_file for THIS computer. Edit config.json, not this file.",
+  "company_file": "",
+  "wispr_settle_ms": 400,
+  "speak_replies": false,
+  "auto_create_items": true,
+  "item_defaults": {
+    "unit": "PIECES (Pcs)",
+    "hsn": "5407",
+    "tax": "IGST@5%"
+  },
+  "default_sale_tax": "IGST@5%",
+  "ignore_name_prefixes": [],
+  "live_operations": {
+    "CHANGE_FIRM": false,
+    "OPEN_BILL": false,
+    "DELETE_BILL": false,
+    "UPDATE_PAYMENT": false,
+    "MARK_PAID": false,
+    "MARK_PARTIAL": false,
+    "MARK_UNPAID": false,
+    "RECORD_PAYMENT": false,
+    "PAYMENT_HISTORY": false,
+    "CANCEL_INVOICE": false
+  },
+  "_live_operations": "Phase 2 voice operations stay OFF until a supervised live test passed and the owner authorised them. See COMMANDS.md.",
+  "mutation_test_company": {},
+  "_mutation_test_company": "Gated money/record mutations run ONLY in an isolated test company registered here as {\"path\": ..., \"id\": ...} (python -m vvoice.integrity register). Never the real company."
+}

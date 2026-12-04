@@ -1,0 +1,5 @@
+{
+  "_comment": "Template for automation\\config\\test_guard.json (the engine's FIRM GUARD). Setup.cmd writes the real file on each computer: the engine then only types into Vyapar when Vyapar shows one of allowed_firms (the firms of the configured company file).",
+  "allowed_firms": [],
+  "company_file": ""
+}

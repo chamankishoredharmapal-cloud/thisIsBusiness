@@ -1,0 +1,29 @@
+VYAPAR COMMANDS WITH WISPR FLOW
+===============================
+
+One voice app (Wispr Flow) -> one command engine -> one Vyapar automation.
+The command window does NOT listen to the microphone and has NO hotkey. It is only a text box that Wispr types into.
+First-time installation on a computer: see PRODUCTION_SETUP.md in the vyaparDOC folder.
+
+HOW TO USE
+1. Open Vyapar with your company.
+2. Double-click  StartVoice.cmd  in the vyaparDOC folder
+   - starts Wispr Flow if it is not running, and opens the small "Vyapar Commands (Wispr)" window (top right).
+   - the line above the box says "● Ready - Wispr will type into this box" (green).
+     If it says "Click in this box ..." (orange): click once in the box.
+3. Use Wispr exactly as you normally do: hold Wispr's push-to-talk key, speak, release.
+   (CheckSystem.cmd shows which key Wispr uses on this computer, e.g. Caps Lock.)
+   e.g. "Make a sale for Ram Raju, add two dhoti at three hundred fifty each."
+4. Wispr types the sentence into the box; the command runs automatically (no Enter needed for Wispr text).
+   The bill is filled in Vyapar, the window shows it and the total; the keyboard comes back to the box.
+5. Continue: "Add one more dhoti", "Change rate to 400", "Check the bill", "Read total", "That's all" ...
+6. Review the bill in Vyapar and SAVE IT YOURSELF. The assistant never saves, prints, shares or deletes.
+
+Typing works too: type a command in the box and press Enter.
+Unclear name / item / number -> it asks; answer the same way (dictate or type).
+A dictated item that does not exist yet is offered (IGST 5%, Pieces, HSN 5407): say yes to create it.
+
+IMPORTANT: Wispr types wherever the keyboard is. Before dictating a command, the box must be green ("Ready").
+If you clicked into Vyapar to look at something, click in the box again first.
+
+Log of every command (Wispr text -> understood -> what happened in Vyapar): voice\logs\pipeline-YYYYMMDD.jsonl
